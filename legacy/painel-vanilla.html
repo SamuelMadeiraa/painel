@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Painel WhatsApp — MB Creative Labs</title>
+<style>
+  :root {
+    --accent: #4b33d9;
+    --line: #e6e6ea;
+    --ink: #16161a;
+    --muted: #6b6b76;
+    --bg: #ffffff;
+    --soft: #f6f6f8;
+    --ok: #17a34a;
+    --warn: #d97706;
+    --bad: #dc2626;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; height: 100vh; display: grid;
+    grid-template-columns: 232px 300px 1fr;
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--ink); background: var(--bg); overflow: hidden;
+  }
+  aside, .list { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+
+  .head {
+    padding: 12px 16px; border-bottom: 1px solid var(--line); min-height: 49px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .head h1, .head h2 {
+    margin: 0; font-size: 12px; letter-spacing: .04em; text-transform: uppercase;
+    color: var(--muted); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .scroll { overflow-y: auto; flex: 1; min-height: 0; }
+
+  button {
+    font: inherit; border: 1px solid var(--line); background: #fff; color: var(--ink);
+    border-radius: 6px; padding: 5px 10px; cursor: pointer; white-space: nowrap;
+  }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { opacity: .9; color: #fff; }
+  button.danger:hover { border-color: var(--bad); color: var(--bad); }
+  button.small { font-size: 12px; padding: 3px 8px; }
+
+  .row {
+    padding: 11px 16px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
+    cursor: pointer; display: block; width: 100%; text-align: left; background: none;
+  }
+  .row:hover { background: var(--soft); color: inherit; }
+  .row[aria-current="true"] { background: var(--soft); box-shadow: inset 3px 0 0 var(--accent); }
+  .row .title { font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .row .sub { color: var(--muted); font-size: 12px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--muted); }
+  .dot.open { background: var(--ok); }
+  .dot.qr, .dot.connecting, .dot.reconnecting { background: var(--warn); }
+  .dot.error, .dot.logged_out { background: var(--bad); }
+
+  .badge { margin-left: auto; background: var(--accent); color: #fff; border-radius: 10px; font-size: 11px; padding: 1px 7px; }
+
+  /* --- conversa --- */
+  #thread { flex: 1; overflow-y: auto; padding: 20px 24px; background: var(--soft); }
+  .msg { max-width: 62%; margin-bottom: 10px; padding: 8px 12px; border-radius: 10px; background: #fff; border: 1px solid var(--line); word-wrap: break-word; }
+  .msg.me { margin-left: auto; background: #efeafd; border-color: #ded4fb; }
+  .msg .meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .msg .kind { font-size: 11px; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
+  .composer { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
+  .composer input { flex: 1; font: inherit; padding: 9px 12px; border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
+  .composer input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+  /* --- conexoes --- */
+  #connections { position: absolute; inset: 0; background: var(--bg); display: flex; flex-direction: column; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; padding: 20px; }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .card h3 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 7px; }
+  .card .state { color: var(--muted); font-size: 12px; }
+  .card img { width: 100%; aspect-ratio: 1; border-radius: 6px; background: #fff; }
+  .card .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; }
+  .card.new { border-style: dashed; }
+  .card.new input { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
+  .qrhint { font-size: 12px; color: var(--muted); margin: 0; }
+  .pair { display: block; font-size: 22px; letter-spacing: .18em; text-align: center; padding: 12px; background: var(--soft); border-radius: 6px; }
+  .err { color: var(--bad); font-size: 12px; margin: 0; }
+
+  .empty { color: var(--muted); padding: 24px; }
+  #flash { margin: 0; padding: 8px 16px; background: #fdecec; color: var(--bad); border-top: 1px solid var(--line); font-size: 13px; }
+
+  dialog { border: 1px solid var(--line); border-radius: 10px; padding: 24px; max-width: 380px; }
+  dialog h3 { margin: 0 0 8px; }
+  dialog input { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; margin-bottom: 12px; }
+
+  /* Painel de operacao e desktop. Em telas menores, vira uma coluna por vez. */
+  @media (max-width: 900px) {
+    body { grid-template-columns: 1fr; }
+    aside { border-right: 0; border-bottom: 1px solid var(--line); max-height: 40vh; }
+    .list { border-right: 0; border-bottom: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+
+<aside>
+  <div class="head">
+    <h1>Números</h1>
+    <button id="openConnections" class="small">Conexões</button>
+  </div>
+  <div class="scroll" id="sessions"></div>
+</aside>
+
+<section class="list">
+  <div class="head"><h2 id="listTitle">Conversas</h2></div>
+  <div class="scroll" id="chats"><p class="empty">Escolha um número.</p></div>
+</section>
+
+<main style="position: relative">
+  <div class="head"><h2 id="threadTitle">—</h2></div>
+  <div id="thread"><p class="empty">Escolha uma conversa.</p></div>
+  <p id="flash" hidden></p>
+  <form class="composer" id="composer" hidden>
+    <input id="text" placeholder="Escreva uma mensagem" autocomplete="off" />
+    <button class="primary" type="submit">Enviar</button>
+  </form>
+
+  <!-- Tela de conexoes: todos os numeros e seus QR codes na mesma pagina. -->
+  <section id="connections" hidden>
+    <div class="head">
+      <h2>Conexões — leia o QR no celular de cada número</h2>
+      <button id="closeConnections" class="small">Voltar às conversas</button>
+    </div>
+    <div class="scroll"><div class="cards" id="cards"></div></div>
+  </section>
+</main>
+
+<dialog id="askDlg">
+  <form method="dialog">
+    <h3 id="askTitle">—</h3>
+    <p id="askHint" style="color:var(--muted); margin:0 0 10px"></p>
+    <input id="askInput" autocomplete="off" />
+    <p id="askErr" class="err" hidden></p>
+    <div style="display:flex; gap:8px; justify-content:flex-end">
+      <!-- Cancelar precisa ser type="button": como submit, ele viraria o botao
+           padrao do form e o Enter no campo cancelaria em vez de confirmar. -->
+      <button type="button" id="askCancel">Cancelar</button>
+      <button class="primary" value="ok">Confirmar</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+
+const escapeHtml = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/** Caixa de texto modal. Substitui prompt(), que nem todo webview aceita. */
+function ask(title, hint = '', placeholder = '', error = '') {
+  const dlg = $('#askDlg');
+  $('#askTitle').textContent = title;
+  $('#askHint').textContent = hint;
+  const err = $('#askErr');
+  err.textContent = error;
+  err.hidden = !error;
+  const input = $('#askInput');
+  input.value = '';
+  input.placeholder = placeholder;
+  dlg.returnValue = '';
+  if (!dlg.open) dlg.showModal();
+  input.focus();
+  return new Promise((resolve) => {
+    dlg.addEventListener('close', () => resolve(dlg.returnValue === 'ok' ? input.value.trim() : null), { once: true });
+  });
+}
+$('#askCancel').onclick = () => $('#askDlg').close('');
+// Enter confirma. Nao dependemos do submit implicito do form: em alguns
+// webviews ele nao dispara e a caixa parece travada.
+$('#askInput').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  $('#askDlg').close('ok');
+});
+
+let flashTimer;
+function flash(text) {
+  const el = $('#flash');
+  el.textContent = text;
+  el.hidden = false;
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => { el.hidden = true; }, 6000);
+}
+
+let token = localStorage.getItem('panelToken') || '';
+
+const api = async (path, opts = {}) => {
+  const res = await fetch('/api' + path, {
+    ...opts,
+    headers: { 'content-type': 'application/json', 'x-panel-token': token, ...(opts.headers || {}) },
+  });
+  if (res.status === 401) {
+    const err = new Error('Token incorreto. Confira o PANEL_TOKEN no .env do servidor.');
+    err.code = 401;
+    throw err;
+  }
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'erro');
+  return data;
+};
+
+const state = { sessions: [], chats: [], current: null, chat: null };
+
+const fmtJid = (jid) => {
+  if (!jid) return '';
+  if (jid.endsWith('@g.us')) return 'Grupo ' + jid.split('@')[0].slice(-6);
+  return '+' + jid.split('@')[0];
+};
+const fmtTime = (ts) => new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const label = {
+  open: 'conectado', qr: 'aguardando leitura do QR', connecting: 'conectando',
+  reconnecting: 'reconectando', stopped: 'parado', logged_out: 'desconectado no celular', error: 'erro',
+};
+
+/* ---------- coluna de números ---------- */
+
+function renderSessions() {
+  const el = $('#sessions');
+  el.innerHTML = '';
+  if (!state.sessions.length) {
+    el.innerHTML = '<p class="empty">Nenhum número.<br>Abra <b>Conexões</b> para cadastrar.</p>';
+    return;
+  }
+  for (const s of state.sessions) {
+    const b = document.createElement('button');
+    b.className = 'row';
+    b.setAttribute('aria-current', String(s.id === state.current));
+    b.innerHTML = `<span class="title"><span class="dot ${s.status}"></span>${escapeHtml(s.id)}</span>
+      <span class="sub">${s.me?.phone ? '+' + escapeHtml(s.me.phone) : escapeHtml(label[s.status] || s.status)}</span>`;
+    b.onclick = () => selectSession(s.id);
+    el.append(b);
+  }
+}
+
+/* ---------- tela de conexões (vários QRs juntos) ---------- */
+
+function renderCards() {
+  const el = $('#cards');
+  el.innerHTML = '';
+
+  for (const s of state.sessions) {
+    const card = document.createElement('article');
+    card.className = 'card';
+
+    let middle = '';
+    if (s.status === 'open') {
+      middle = `<p class="state">Conectado como <b>${s.me?.phone ? '+' + escapeHtml(s.me.phone) : '—'}</b>
+        ${s.me?.name ? '· ' + escapeHtml(s.me.name) : ''}</p>`;
+    } else if (s.pairingCode) {
+      middle = `<p class="qrhint">No celular: <b>Aparelhos conectados › Conectar com número de telefone</b>. Digite:</p>
+        <code class="pair">${escapeHtml(s.pairingCode)}</code>`;
+    } else if (s.qr) {
+      middle = `<p class="qrhint">No celular: <b>Aparelhos conectados › Conectar aparelho</b> e leia:</p>
+        <img src="${s.qr}" alt="QR code de ${escapeHtml(s.id)}" />`;
+    } else {
+      middle = `<p class="state">${escapeHtml(label[s.status] || s.status)}…</p>`;
+    }
+
+    card.innerHTML = `
+      <h3><span class="dot ${s.status}"></span>${escapeHtml(s.id)}</h3>
+      <p class="state">${escapeHtml(label[s.status] || s.status)}</p>
+      ${middle}
+      ${s.lastError ? `<p class="err">${escapeHtml(s.lastError)}</p>` : ''}
+      <div class="actions"></div>`;
+
+    const actions = card.querySelector('.actions');
+    const add = (text, cls, fn) => {
+      const b = document.createElement('button');
+      b.className = 'small ' + cls;
+      b.textContent = text;
+      b.onclick = fn;
+      actions.append(b);
+    };
+
+    if (s.status === 'open') {
+      add('Abrir conversas', '', () => { closeConnections(); selectSession(s.id); });
+      add('Parar', '', () => api(`/sessions/${s.id}/stop`, { method: 'POST' }).catch((e) => flash(e.message)));
+    } else {
+      add('Reconectar', 'primary', () => api(`/sessions/${s.id}/start`, { method: 'POST' }).catch((e) => flash(e.message)));
+      add('Usar código', '', () => pairByCode(s.id));
+    }
+    add('Remover', 'danger', () => removeSession(s.id));
+
+    el.append(card);
+  }
+
+  // Card de cadastro, sempre por último.
+  const nova = document.createElement('article');
+  nova.className = 'card new';
+  nova.innerHTML = `
+    <h3>+ Novo número</h3>
+    <p class="qrhint">Dê um apelido à linha (comercial, suporte, financeiro…). O QR aparece aqui em seguida.</p>
+    <form id="newForm" style="display:flex; flex-direction:column; gap:8px">
+      <input name="id" placeholder="comercial" autocomplete="off" required />
+      <button class="primary" type="submit">Gerar QR code</button>
+    </form>`;
+  nova.querySelector('#newForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const id = e.target.id.value.trim();
+    if (!id) return;
+    e.target.reset();
+    try {
+      await api('/sessions', { method: 'POST', body: JSON.stringify({ id }) });
+      await refreshSessions();
+    } catch (err) {
+      flash(err.message);
+    }
+  };
+  el.append(nova);
+}
+
+async function pairByCode(id) {
+  const phone = await ask('Parear por código', 'Número com DDI e DDD, só dígitos.', '5511999998888');
+  if (!phone) return;
+  try {
+    await api(`/sessions/${id}/pair`, { method: 'POST', body: JSON.stringify({ phone }) });
+  } catch (e) {
+    flash(e.message);
+  }
+}
+
+async function removeSession(id) {
+  const confirmed = await ask('Remover número', `Digite "${id}" para confirmar. Isso desconecta o aparelho e apaga o histórico salvo no painel.`, id);
+  if (confirmed !== id) return;
+  try {
+    await api(`/sessions/${id}`, { method: 'DELETE' });
+    if (state.current === id) { state.current = null; state.chats = []; renderChats(); }
+    await refreshSessions();
+  } catch (e) {
+    flash(e.message);
+  }
+}
+
+function openConnections() {
+  $('#connections').hidden = false;
+  renderCards();
+}
+function closeConnections() {
+  $('#connections').hidden = true;
+}
+$('#openConnections').onclick = openConnections;
+$('#closeConnections').onclick = closeConnections;
+
+/* ---------- conversas ---------- */
+
+function renderChats() {
+  const el = $('#chats');
+  el.innerHTML = '';
+  if (!state.current) { el.innerHTML = '<p class="empty">Escolha um número.</p>'; return; }
+  if (!state.chats.length) {
+    el.innerHTML = '<p class="empty">Sem conversas ainda. Elas aparecem conforme as mensagens chegam.</p>';
+    return;
+  }
+  for (const c of state.chats) {
+    const b = document.createElement('button');
+    b.className = 'row';
+    b.setAttribute('aria-current', String(c.jid === state.chat));
+    b.innerHTML = `<span class="title">${escapeHtml(c.name || fmtJid(c.jid))}
+      ${c.unread ? `<span class="badge">${c.unread}</span>` : ''}</span>
+      <span class="sub">${escapeHtml(c.preview || '')}</span>`;
+    b.onclick = () => openChat(c.jid);
+    el.append(b);
+  }
+}
+
+function appendMessage(m) {
+  const thread = $('#thread');
+  const d = document.createElement('div');
+  d.className = 'msg' + (m.fromMe ? ' me' : '');
+  d.innerHTML = `${m.type !== 'text' ? `<div class="kind">${escapeHtml(m.type)}</div>` : ''}
+    <div>${escapeHtml(m.body || '')}</div>
+    <div class="meta">${fmtTime(m.ts)}</div>`;
+  thread.append(d);
+  thread.scrollTop = thread.scrollHeight;
+}
+
+async function refreshSessions() {
+  state.sessions = await api('/sessions');
+  renderSessions();
+  if (!$('#connections').hidden) renderCards();
+}
+
+async function selectSession(id) {
+  state.current = id;
+  state.chat = null;
+  $('#listTitle').textContent = 'Conversas — ' + id;
+  $('#threadTitle').textContent = '—';
+  $('#thread').innerHTML = '<p class="empty">Escolha uma conversa.</p>';
+  $('#composer').hidden = true;
+  renderSessions();
+  state.chats = await api(`/sessions/${id}/chats`);
+  renderChats();
+
+  const s = state.sessions.find((x) => x.id === id);
+  if (s && s.status !== 'open') openConnections();
+}
+
+async function openChat(jid) {
+  state.chat = jid;
+  const c = state.chats.find((x) => x.jid === jid);
+  $('#threadTitle').textContent = (c?.name || fmtJid(jid)) + '  ·  ' + fmtJid(jid);
+  $('#thread').innerHTML = '';
+  $('#composer').hidden = false;
+  const msgs = await api(`/sessions/${state.current}/chats/${encodeURIComponent(jid)}/messages`);
+  msgs.forEach(appendMessage);
+  await api(`/sessions/${state.current}/chats/${encodeURIComponent(jid)}/read`, { method: 'POST' });
+  if (c) c.unread = 0;
+  renderChats();
+  $('#text').focus();
+}
+
+$('#composer').onsubmit = async (e) => {
+  e.preventDefault();
+  const text = $('#text').value.trim();
+  if (!text || !state.chat) return;
+  $('#text').value = '';
+  try {
+    await api(`/sessions/${state.current}/send`, { method: 'POST', body: JSON.stringify({ jid: state.chat, text }) });
+  } catch (err) {
+    $('#text').value = text;
+    flash('Não enviou: ' + err.message);
+  }
+};
+
+/* ---------- tempo real ---------- */
+
+function onSession(s) {
+  const i = state.sessions.findIndex((x) => x.id === s.id);
+  if (s.status === 'removed') { if (i > -1) state.sessions.splice(i, 1); }
+  else if (i === -1) state.sessions.push(s);
+  else state.sessions[i] = s;
+  state.sessions.sort((a, b) => a.id.localeCompare(b.id));
+  renderSessions();
+  if (!$('#connections').hidden) renderCards();
+}
+
+function onMessage({ session, chat, message }) {
+  if (session !== state.current) return;
+  const i = state.chats.findIndex((c) => c.jid === chat.jid);
+  if (i === -1) state.chats.unshift(chat);
+  else state.chats[i] = chat;
+  state.chats.sort((a, b) => b.lastTs - a.lastTs);
+  if (message.jid === state.chat) {
+    appendMessage(message);
+    chat.unread = 0;
+    api(`/sessions/${session}/chats/${encodeURIComponent(chat.jid)}/read`, { method: 'POST' }).catch(() => {});
+  }
+  renderChats();
+}
+
+/** Tela de bloqueio: o usuario fechou a caixa do token e precisa de um caminho de volta. */
+function showLocked(message) {
+  $('#sessions').innerHTML = '';
+  const p = document.createElement('p');
+  p.className = 'empty';
+  p.textContent = message;
+  const b = document.createElement('button');
+  b.className = 'primary';
+  b.textContent = 'Entrar';
+  b.onclick = () => boot();
+  $('#sessions').append(p, b);
+}
+
+async function boot(error = '') {
+  if (!token) {
+    const typed = await ask('Token do painel', 'É o PANEL_TOKEN que está no .env do servidor.', '', error);
+    if (typed === null) return showLocked('Painel bloqueado.');
+    if (!typed) return boot('Digite o token para entrar.');
+    token = typed;
+    localStorage.setItem('panelToken', token);
+  }
+
+  try {
+    await refreshSessions();
+  } catch (e) {
+    if (e.code === 401) {
+      token = '';
+      localStorage.removeItem('panelToken');
+      return boot(e.message);
+    }
+    // Servidor fora do ar ou rede: o token pode estar certo, nao apague.
+    return showLocked('Não consegui falar com o servidor. Ele está rodando em ' + location.origin + '?');
+  }
+
+  const socket = io({ auth: { token } });
+  socket.on('session', onSession);
+  socket.on('message', onMessage);
+  if (!state.sessions.some((s) => s.status === 'open')) openConnections();
+}
+
+boot();
+</script>
+</body>
+</html>

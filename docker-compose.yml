@@ -1,0 +1,14 @@
+services:
+  wa-panel:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3333:3333"
+    environment:
+      PANEL_TOKEN: ${PANEL_TOKEN:?defina PANEL_TOKEN no .env}
+      DATA_DIR: /data
+    volumes:
+      - wa-data:/data
+
+volumes:
+  wa-data:
